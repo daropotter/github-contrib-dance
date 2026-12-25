@@ -1,19 +1,22 @@
 import { browser } from 'wxt/browser';
 import type { CalendarInfo, Request } from '@/src/messages';
 import { posOf, refMax } from '@/src/scale';
+import { GITHUB_ORIGIN, gitlabOrigin } from '@/src/sites';
 import { type Choreo, type Settings, BPM_MAX, BPM_MIN, loadSettings, saveSettings, setMotionOk } from '@/src/settings';
 
 const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
 const fmt = (n: number) => (n >= 10 ? Math.round(n).toLocaleString('en-US') : n.toFixed(1));
 const contributions = (n: number) => `${fmt(n)} ${Math.round(n) === 1 ? 'contribution' : 'contributions'}`;
-const GITHUB = { origins: ['https://github.com/*'] };
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let s: Settings;
 let info: CalendarInfo = { found: false };
-/** true when the active tab has no content script to answer (not github.com, no access, or opened before install) */
+/** true when the active tab has no content script to answer (another site, no access, or opened before install) */
 let unreachable = false;
 let hasAccess = true;
+/** The site the access button asks for: the GitLab on the active tab, otherwise github.com. */
+let origin = GITHUB_ORIGIN;
+const hostOf = (pattern: string) => pattern.split('/')[2]!;
 let tabId: number | undefined;
 
 async function send(msg: Request): Promise<CalendarInfo | undefined> {
@@ -46,6 +49,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) flush
 
 function render() {
   const h = s.highlight, d = s.dance, c = s.disco;
+  const site = info.site ?? (origin === GITHUB_ORIGIN ? 'GitHub' : 'GitLab');
   const pos = h.max ?? (info.r0 ? Math.round(posOf(info.r0)) : 500);
   const R = h.max === null ? info.r0 : refMax(h.max);
 
@@ -53,8 +57,9 @@ function render() {
   $('hl').value = String(pos);
   $('hlGlow').checked = h.glow;
   $<HTMLButtonElement>('hlReset').disabled = h.max === null;
+  $('hlReset').textContent = `${site}'s look`;
   $('ctlHl').classList.toggle('off', !h.on);
-  $('hlVal').textContent = !h.on ? 'off' : h.max === null ? "GitHub's look" : `max ${fmt(R!)}`;
+  $('hlVal').textContent = !h.on ? 'off' : h.max === null ? `${site}'s look` : `max ${fmt(R!)}`;
   $('hlSub').textContent = R ? `Full brightness from ${contributions(R)}` : "This profile's scale";
   const mark = $('hlMark');
   mark.hidden = !info.r0;
@@ -82,15 +87,16 @@ function render() {
   document.documentElement.style.setProperty('--beat', `${60000 / s.bpm}ms`);
 
   $('grant').hidden = hasAccess;
+  $('grant').textContent = `Allow access to ${hostOf(origin)}`;
   $('status').textContent = !hasAccess
-    ? 'The extension has no access to github.com, so it cannot change the calendar.'
+    ? `The extension has no access to ${hostOf(origin)}, so it cannot change the calendar.`
     : info.found
       ? info.countsParsed
-        ? `This profile: ${contributions(info.total!)}, best day ${fmt(info.maxDay!)}. GitHub reaches full brightness at ${fmt(info.r0!)}.`
-        : "Could not read the counts from the tooltips, so the extension works from GitHub's levels."
+        ? `This profile: ${contributions(info.total!)}, best day ${fmt(info.maxDay!)}. ${site} reaches full brightness at ${fmt(info.r0!)}.`
+        : `Could not read the counts from the calendar, so the extension works from ${site}'s levels.`
       : unreachable
-        ? 'No calendar found on this tab. If it is a github.com profile opened before the install, reload the page.'
-        : 'There is no contribution calendar on this tab. Settings apply to every profile on github.com.';
+        ? 'No calendar found on this tab. If it is a GitHub or GitLab profile opened before the install, reload the page.'
+        : 'There is no contribution calendar on this tab. Settings apply to every profile on github.com and the GitLab sites you allowed.';
 }
 
 /** On a reduced-motion device, turning dance or disco on here is the opt-in for this device. */
@@ -127,11 +133,11 @@ function wire() {
     changed();
   });
 
-  // Firefox lets the user revoke github.com access; the request must come from a click.
+  // GitLab sites start without access, and Firefox lets the user revoke github.com; the request must come from a click.
   on('grant', 'click', async () => {
-    if (await browser.permissions.request(GITHUB).catch(() => false)) {
+    if (await browser.permissions.request({ origins: [origin] }).catch(() => false)) {
       hasAccess = true;
-      $('status').textContent = 'Access granted. Reload the profile tab.';
+      $('status').textContent = 'Access granted. Reload the profile tab if the calendar does not change.';
       $('grant').hidden = true;
     }
   });
@@ -145,7 +151,10 @@ async function init() {
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
   tabId = tab?.id;
   info = (await send({ type: 'cd:info' })) ?? { found: false };
-  if (unreachable) hasAccess = await browser.permissions.contains(GITHUB).catch(() => true);
+  if (unreachable) {
+    origin = (await gitlabOrigin(tab)) ?? GITHUB_ORIGIN;
+    hasAccess = await browser.permissions.contains({ origins: [origin] }).catch(() => true);
+  }
   render();
 }
 

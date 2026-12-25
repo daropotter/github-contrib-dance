@@ -1,3 +1,4 @@
+import type { Site } from './calendar';
 import type { Settings } from './settings';
 
 /** Popup → content script. */
@@ -9,7 +10,8 @@ export type Request =
 /** What the popup shows about the calendar on the active tab. */
 export interface CalendarInfo {
   found: boolean;
-  /** GitHub's own reference max, inferred from the page. */
+  site?: Site;
+  /** The site's own reference max. */
   r0?: number;
   maxDay?: number;
   activeDays?: number;

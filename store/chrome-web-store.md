@@ -24,7 +24,7 @@ Contrib Dance for GitHub
 Short description (from the manifest):
 
 ```text
-Highlight, dance and disco lights for the GitHub contribution calendar.
+Highlight, dance and disco lights for the GitHub and GitLab contribution calendars.
 ```
 
 - Language: English.
@@ -54,7 +54,7 @@ Before submission, merge the updated privacy policy and verify that this URL sho
 ## Single purpose
 
 ```text
-Customize the appearance and animation of contribution calendars on github.com profile pages, with adjustable highlighting, choreography and decorative lighting.
+Customize the appearance and animation of contribution calendars on GitHub and GitLab profile pages, with adjustable highlighting, choreography and decorative lighting.
 ```
 
 ## Permissions justification
@@ -70,10 +70,28 @@ Save the user's visual preferences: highlight, dance/disco settings, choreograph
 Use this explanation if the dashboard asks for host/content-script access justification:
 
 ```text
-Read contribution-calendar dates, counts and activity levels locally and apply the user-selected visual effects. Access is limited to github.com. The domain-wide match supports GitHub's client-side navigation into profile pages without a full page reload; the extension only modifies contribution calendars, not other GitHub content or server-side account data.
+Read contribution-calendar dates, counts and activity levels locally and apply the user-selected visual effects. Required access is limited to github.com. The domain-wide match supports GitHub's client-side navigation into profile pages without a full page reload; the extension only modifies contribution calendars, not other GitHub content or server-side account data.
 ```
 
-No tabs, activeTab, history or all-sites permissions are requested.
+### activeTab
+
+```text
+When the user opens the popup, check whether the current tab is a GitLab page and read its host name, so the popup can offer access to that one site. Nothing is read from the tab before the user opens the popup, and nothing is stored.
+```
+
+### scripting
+
+```text
+Run the packaged content script and stylesheet on the GitLab hosts the user allowed, and run the one-line check described under activeTab. Only files included in the package are used.
+```
+
+### Optional host access (https://*/*, http://*/*)
+
+```text
+GitLab is commonly self-hosted, so its host names cannot be listed in advance. Nothing is granted at install. The extension only ever requests the single host of the GitLab page the user is on, after a click on "Allow access to <host>" in the popup, and the user can revoke it at any time. Plain http is included for GitLab instances on internal networks.
+```
+
+No tabs or history permission is requested, and no site other than github.com is accessible without the user's explicit approval.
 
 ## Remote code
 

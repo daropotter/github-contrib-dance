@@ -1,15 +1,17 @@
 ## Contrib Dance privacy policy
 
-Last updated: October 30, 2026.
+Last updated: December 25, 2026.
 
-Contrib Dance changes the appearance of contribution calendars on github.com.
+Contrib Dance changes the appearance of contribution calendars on github.com
+and on the GitLab sites you allow.
 The developer does not operate a backend for the extension. The extension has
-no analytics, telemetry, advertising or tracking, and does not send GitHub
-profile information or browsing history to the developer.
+no analytics, telemetry, advertising or tracking, and does not send profile
+information or browsing history to the developer.
 
-### GitHub page content
+### Page content
 
-The extension accesses github.com pages to find contribution calendars and
+The extension accesses github.com pages, and pages of the GitLab sites you
+allow, to find contribution calendars and
 read their dates, contribution counts and activity levels. It processes this
 information locally in the browser to calculate visual effects and show
 calendar information in its toolbar popup. It does not save calendar data in
@@ -17,6 +19,14 @@ extension storage or transmit it to an external service.
 
 Access to github.com is needed for this functionality. The `storage` API
 permission is used to save the preferences described below.
+
+Access to a GitLab site is optional. When you open the popup, the extension
+checks whether the current tab is a GitLab page (`activeTab`) and, if so, offers
+to ask your browser for access to that one host. The `scripting` permission is
+used for this check and to run the extension on the hosts you allowed. The list
+of allowed hosts is kept by your browser as part of its permissions; the
+extension does not save or synchronize it, and you can revoke access at any time
+in the browser's extension settings.
 
 ### Preferences and browser synchronization
 
@@ -68,5 +78,5 @@ For questions about the extension or this policy, use the
 [project's GitHub issues](https://github.com/daropotter/github-contrib-dance/issues).
 Issues are public: do not include passwords or other private information.
 Information you choose to post there is handled by GitHub under its own privacy
-policy. This policy covers the extension, not GitHub or your browser provider's
-services.
+policy. This policy covers the extension, not GitHub, GitLab or your browser
+provider's services.
