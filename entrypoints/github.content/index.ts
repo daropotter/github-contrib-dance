@@ -1,11 +1,17 @@
 import './style.css';
+import './gitlab.css';
 import { browser } from 'wxt/browser';
 import { ROOT_SELECTOR, parseCalendar } from '@/src/calendar';
 import { BeatClock } from '@/src/clock';
 import { CalendarController } from '@/src/controller';
+import { GITLAB_ROOT_SELECTOR, parseGitLabCalendar } from '@/src/gitlab';
 import type { CalendarInfo, Request } from '@/src/messages';
 import { type Settings, effective, loadMotionOk, loadSettings, onMotionOkChanged, onSettingsChanged } from '@/src/settings';
 
+/** Which site this is follows from the calendar's markup, so self-hosted GitLab needs no list of hosts. */
+const PARSERS = [[ROOT_SELECTOR, parseCalendar], [GITLAB_ROOT_SELECTOR, parseGitLabCalendar]] as const;
+
+// The manifest runs this on github.com; entrypoints/background.ts registers it for GitLab sites the user allows.
 export default defineContentScript({
   matches: ['https://github.com/*'],
   runAt: 'document_idle',
@@ -30,11 +36,13 @@ export default defineContentScript({
       for (const [root, c] of controllers) {
         if (c.isStale()) { c.destroy(); controllers.delete(root); }
       }
-      document.querySelectorAll<HTMLElement>(ROOT_SELECTOR).forEach(root => {
-        if (controllers.has(root)) return;
-        const cal = parseCalendar(root);
-        if (cal) controllers.set(root, new CalendarController(cal, now(), clock));
-      });
+      for (const [selector, parse] of PARSERS) {
+        document.querySelectorAll<HTMLElement>(selector).forEach(root => {
+          if (controllers.has(root)) return;
+          const cal = parse(root);
+          if (cal) controllers.set(root, new CalendarController(cal, now(), clock));
+        });
+      }
     };
     let pending = 0;
     const scheduleScan = () => {
@@ -44,10 +52,11 @@ export default defineContentScript({
 
     const observer = new MutationObserver(records => {
       for (const r of records) {
-        if (r.addedNodes.length || r.removedNodes.length) { scheduleScan(); return; }
+        if (r.type === 'attributes' || r.addedNodes.length || r.removedNodes.length) { scheduleScan(); return; }
       }
     });
-    observer.observe(document.body, { childList: true, subtree: true });
+    // GitLab renders an empty calendar first and clears aria-busy once the counts are in.
+    observer.observe(document.body, { childList: true, subtree: true, attributeFilter: ['aria-busy'] });
     for (const e of ['turbo:load', 'turbo:render', 'turbo:frame-load', 'soft-nav:end'])
       ctx.addEventListener(document, e as keyof DocumentEventMap, scheduleScan);
     ctx.addEventListener(window, 'popstate', scheduleScan);

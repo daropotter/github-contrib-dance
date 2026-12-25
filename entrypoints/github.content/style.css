@@ -1,5 +1,5 @@
-/* Contrib Dance: everything is scoped under .cd-on, which the content script adds to .js-calendar-graph
-   and removes again (with every inline change) once all features are off. */
+/* Contrib Dance: everything is scoped under .cd-on, which the content script adds to the calendar's root
+   (.js-calendar-graph on GitHub; gitlab.css adds GitLab's) and removes again (with every inline change) once all features are off. */
 
 /* Registered so fades can transition them; inherited so the td::after square sees the td's values. */
 @property --cd-dk { syntax: "<number>"; inherits: true; initial-value: 1; }
@@ -44,24 +44,25 @@
 
   /* ---------- dance: transform only; --cd-f fades a dancer (join × global), --cd-a adds brightness ---------- */
   /* Raise the entire cell above the static tiles, including empty days in later rows/columns. */
-  .cd-on td.ContributionCalendar-day.cd-dance { z-index: 1; }
-  .cd-on td.cd-dance::after {
+  .cd-on td.ContributionCalendar-day[data-cd-move] { z-index: 1; }
+  .cd-on td[data-cd-move]::after,
+  .cd-on button[data-cd-move]::after,
+  .cd-on rect[data-cd-move] {
     --cd-f: calc(var(--cd-j) * var(--cd-dk));
     --cd-a: calc(var(--cd-amp) * var(--cd-f));
-    animation-duration: var(--cd-dur, 500ms);
-    animation-iteration-count: infinite;
-    animation-timing-function: ease-in-out;
+    animation: var(--cd-move) var(--cd-dur, 500ms) var(--cd-timing, ease-in-out) infinite;
+    transform-origin: 50% var(--cd-origin-y, 100%);
   }
-  .cd-on td.cd-m-pulse::after { animation-name: cd-pulse; transform-origin: 50% 50%; }
-  .cd-on td.cd-m-sway::after { animation-name: cd-sway; }
-  .cd-on td.cd-m-shimmy::after { animation-name: cd-shimmy; }
-  .cd-on td.cd-m-bounce::after { animation-name: cd-bounce; }
-  .cd-on td.cd-m-robot::after { animation-name: cd-robot; animation-timing-function: steps(1, end); transform-origin: 50% 50%; }
-  .cd-on td.cd-m-conga::after { animation-name: cd-conga; animation-timing-function: steps(1, end); }
-  .cd-on td.cd-m-wave::after { animation-name: cd-wave; }
-  .cd-on td.cd-m-jump::after { animation-name: cd-jump; }
-  .cd-on td.cd-m-spin::after { animation-name: cd-spin; animation-timing-function: linear; transform-origin: 50% 50%; }
-  .cd-on td.cd-m-flip::after { animation-name: cd-flip; transform-origin: 50% 50%; }
+  .cd-on [data-cd-move="pulse"] { --cd-move: cd-pulse; --cd-origin-y: 50%; }
+  .cd-on [data-cd-move="sway"] { --cd-move: cd-sway; }
+  .cd-on [data-cd-move="shimmy"] { --cd-move: cd-shimmy; }
+  .cd-on [data-cd-move="bounce"] { --cd-move: cd-bounce; }
+  .cd-on [data-cd-move="robot"] { --cd-move: cd-robot; --cd-timing: steps(1, end); --cd-origin-y: 50%; }
+  .cd-on [data-cd-move="conga"] { --cd-move: cd-conga; --cd-timing: steps(1, end); }
+  .cd-on [data-cd-move="wave"] { --cd-move: cd-wave; }
+  .cd-on [data-cd-move="jump"] { --cd-move: cd-jump; }
+  .cd-on [data-cd-move="spin"] { --cd-move: cd-spin; --cd-timing: linear; --cd-origin-y: 50%; }
+  .cd-on [data-cd-move="flip"] { --cd-move: cd-flip; --cd-origin-y: 50%; }
 
   /* ---------- disco ---------- */
   .cd-on.cd-club {
@@ -80,11 +81,13 @@
   .cd-on [id^="contribution-graph-legend-level-"] { transition: opacity 0.6s ease; }
   .cd-on.cd-disco [id^="contribution-graph-legend-level-"] { opacity: 0.5; }
 
+  /* --cd-x/y/w/h: the part of the root the lights cover, when it is not all of it (GitLab). */
   .cd-on .cd-beams {
     position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
+    left: var(--cd-x, 0);
+    top: var(--cd-y, 0);
+    width: var(--cd-w, 100%);
+    height: var(--cd-h, 100%);
     pointer-events: none;
     z-index: 2;
     border-radius: 6px;
@@ -94,8 +97,8 @@
      so scrolling it never shows a seam. */
   .cd-on .cd-ball {
     position: absolute;
-    left: 50%;
-    top: -24px;
+    left: calc(var(--cd-x, 0px) + var(--cd-w, 100%) / 2);
+    top: calc(var(--cd-y, 0px) - 24px);
     width: 26px;
     height: 26px;
     margin-left: -13px;

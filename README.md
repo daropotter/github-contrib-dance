@@ -1,6 +1,6 @@
 # Contrib Dance
 
-A Chrome and Firefox extension that restyles the contribution calendar on github.com profiles:
+A Chrome and Firefox extension that restyles the contribution calendar on GitHub and GitLab profiles (gitlab.com and self-hosted):
 
 https://github.com/user-attachments/assets/0a4cb352-2fe5-4811-adfc-0c1ad76ebfc0
 
@@ -8,7 +8,7 @@ https://github.com/user-attachments/assets/0a4cb352-2fe5-4811-adfc-0c1ad76ebfc0
 - **Dance**: contribution tiles dance to a shared beat. The slider sets the percentage of active days that dance (most active first), and each tile's brightness sets how wild its moves are. Days with no contributions never dance and stay behind the dancers.
 - **Disco lights**: rainbow, mirror ball and spotlights in any combination, plus a saturation slider and a club mode.
 
-All settings live in the toolbar popup. They apply to every profile and may sync across your devices through your browser's built-in sync service (`storage.sync`). The extension requests the `storage` API permission and access to `https://github.com/*` to read and restyle contribution calendars. See the [privacy policy](PRIVACY.md) for details about local processing and preference synchronization.
+All settings live in the toolbar popup. They apply to every profile and may sync across your devices through your browser's built-in sync service (`storage.sync`). The extension has access to `https://github.com/*` to read and restyle contribution calendars; every GitLab site is [allowed separately](#gitlab). See the [privacy policy](PRIVACY.md) for details about local processing and preference synchronization.
 
 ## Install
 
@@ -17,6 +17,12 @@ All settings live in the toolbar popup. They apply to every profile and may sync
 **Firefox:** [Get Contrib Dance for GitHub on Mozilla Add-ons](https://addons.mozilla.org/pl/firefox/addon/contrib-dance-for-github/).
 
 Submitted to Mozilla and awaiting review; the listing or download may not be publicly available yet.
+
+## GitLab
+
+Access to GitLab is optional and off by default. Open a profile on gitlab.com or on your own GitLab, open the extension's popup and click **Allow access to** *your host*. The calendar changes right away, and only that host is added. To take the access back, use the extension's site access settings in the browser.
+
+Tested with gitlab.com and GitLab 19.6, with both of GitLab's calendars: the current one and the SVG calendar that was the default up to 19.6. GitLab's levels are the same for everyone (30 contributions a day is the top one), so the "GitLab's look" position is fixed instead of inferred. In the SVG calendar the tile itself dances, so its tooltip and click target move along.
 
 ## Getting started
 
@@ -63,7 +69,11 @@ npm run zip:firefox
 | `entrypoints/popup/` | Settings popup. Previews changes on the active tab immediately and saves them shortly after. |
 | `entrypoints/github.content/index.ts` | Finds calendars (also after a year switch and Turbo navigation) and passes settings to them. |
 | `entrypoints/github.content/style.css` | Tile drawn as `td::after`, dance moves, mirror ball, club mode. |
+| `entrypoints/github.content/gitlab.css` | The same for GitLab's two calendars. |
+| `entrypoints/background.ts` | Runs the content script on the GitLab sites the user allowed. |
 | `src/calendar.ts` | Everything that depends on GitHub's HTML: selectors, counts from tooltips, R0 inference. |
+| `src/gitlab.ts` | Everything that depends on GitLab's HTML. |
+| `src/sites.ts` | Recognizes a GitLab tab for the popup's access button. |
 | `src/controller.ts` | One calendar: colors, dancers, lights, smooth transitions and restoring the page. |
 | `src/clock.ts` | Shared tempo for the dance and the lights. |
 | `src/settings.ts` | Settings, defaults and validation. |

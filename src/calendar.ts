@@ -6,32 +6,43 @@
  *   legend: div#contribution-graph-legend-level-{0..4}
  */
 
+export type Site = 'GitHub' | 'GitLab';
+export type TileElement = HTMLElement | SVGElement;
+
 export interface Tile {
-  el: HTMLTableCellElement;
+  el: TileElement;
+  /** unique per tile; seeds its dance moves */
   date: string;
   /** week column and weekday row */
   w: number;
   d: number;
-  /** GitHub's own level 0..4 */
+  /** the site's own level 0..4 */
   level: number;
   count: number;
 }
 
 export interface Calendar {
+  site: Site;
   root: HTMLElement;
-  table: HTMLTableElement;
+  table: TileElement;
   scroller: HTMLElement | null;
+  /** Width the tiles need; a narrower scroller has to scroll. */
+  contentWidth: () => number;
+  /** The parts of root the lights cover, when root holds more than the calendar. */
+  stage?: HTMLElement[];
   tiles: Tile[];
   weeks: number;
-  legend: HTMLElement[];
-  /** GitHub's reference max (level = ceil(4·count/r0)), inferred from the page. */
+  legend: { el: TileElement; level: number }[];
+  /** The site's reference max (level = ceil(4·count/r0)); GitHub's is inferred from the page. */
   r0: number;
   maxDay: number;
   activeDays: number;
   total: number;
   countsParsed: boolean;
-  /** 'halloween' | 'winter' | '' — GitHub swaps the palette on holidays. */
-  holiday: string;
+  /** CSS color the site itself uses for a level. */
+  levelColor: (level: number) => string;
+  /** Re-reads the level colors after a theme change, where levelColor is not a live CSS variable. */
+  refreshColors?: () => void;
 }
 
 export const ROOT_SELECTOR = '.js-calendar-graph';
@@ -91,25 +102,30 @@ export function parseCalendar(root: HTMLElement): Calendar | null {
   const tiles: Tile[] = raw.map(t => ({ ...t, count: countsParsed ? t.count! : t.level }));
   const r0 = countsParsed ? inferR0(tiles) : 4;
   const active = tiles.filter(t => t.count > 0);
+  // 'halloween' | 'winter' | '' — GitHub swaps the palette on holidays.
+  const holiday = root.dataset.holiday ?? '';
 
   return {
+    site: 'GitHub',
     root,
     table,
     scroller: table.parentElement instanceof HTMLElement && table.parentElement !== root ? table.parentElement : null,
+    contentWidth: () => table.offsetWidth,
     tiles,
     weeks: Math.max(...tiles.map(t => t.w)) + 1,
-    legend: Array.from(root.querySelectorAll<HTMLElement>('[id^="contribution-graph-legend-level-"]')),
+    legend: Array.from(root.querySelectorAll<HTMLElement>('[id^="contribution-graph-legend-level-"]'))
+      .map(el => ({ el, level: Number(el.dataset.level) || 0 })),
     r0,
     maxDay: active.reduce((m, t) => Math.max(m, t.count), 0),
     activeDays: active.length,
     total: tiles.reduce((s, t) => s + t.count, 0),
     countsParsed,
-    holiday: root.dataset.holiday ?? '',
+    levelColor: level => levelVar(holiday, level),
   };
 }
 
 /** CSS color for GitHub's own level, following the holiday palette (which has no level-0 variable). */
-export function levelVar(holiday: string, level: number): string {
+function levelVar(holiday: string, level: number): string {
   if (level > 0 && (holiday === 'halloween' || holiday === 'winter'))
     return `var(--contribution-${holiday}-bgColor-${level}, var(--contribution-default-bgColor-${level}))`;
   return `var(--contribution-default-bgColor-${level})`;

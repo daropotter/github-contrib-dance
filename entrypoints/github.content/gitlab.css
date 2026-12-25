@@ -1,0 +1,77 @@
+/* GitLab's two calendars (markup in src/gitlab.ts), scoped under .cd-on like style.css. */
+
+@media not (forced-colors: active) {
+  .contrib-calendar-root.cd-on,
+  .calendar.cd-on {
+    position: relative;
+    isolation: isolate;
+    transition: --cd-dk 0.6s ease;
+  }
+  /* Both scrollers already have room below the tiles, so only the top needs padding for the jumps. */
+  .cd-on .contrib-calendar-wrapper.cd-scroll-pad { padding-block: 12px 16px !important; margin-block: -12px 0 !important; }
+  .cd-on .js-contrib-calendar.cd-scroll-pad { padding-block: 12px 0 !important; margin-block: -12px 0 !important; }
+
+  /* ---------- Vue grid: the button stays put and the visible square is ::after, as on GitHub ---------- */
+  .cd-on .contrib-calendar button.user-contribution-graph-cell {
+    position: relative;
+    /* Hides the button's own square. A transparent background-color would instead fade back in, column by column,
+       once .cd-on is gone, because GitLab puts a staggered transition on it. */
+    background-clip: text;
+    transition: --cd-j 0.4s ease, --cd-amp 0.4s ease, border-color 0.1s ease;
+  }
+  .cd-on .contrib-calendar button.user-contribution-graph-cell::after {
+    content: "";
+    position: absolute;
+    inset: -2px; /* over the button's 2px border */
+    border-radius: 2px;
+    pointer-events: none;
+    background-color: var(--cd-fill);
+    box-shadow: 0 0 calc(7px * var(--cd-g, 0)) calc(1.5px * var(--cd-g, 0)) var(--cd-hot);
+  }
+  /* That border is where GitLab draws its hover, focus and selection ring. */
+  .cd-on .contrib-calendar button.user-contribution-graph-cell:is(:hover, :focus, .is-active)::after { inset: 0; }
+  .cd-on .contrib-calendar button[data-cd-move] { z-index: 1; }
+  /* Weekday labels stay above the tiles that scroll under them; the shadow fills the gaps, where dancers would show. */
+  .cd-on .contrib-calendar > .gl-sticky { z-index: 2; }
+  .cd-on .cd-scroll-pad .contrib-calendar > .gl-sticky { box-shadow: 0 0 0 2px var(--cd-label-bg, var(--gl-background-color-default)); }
+  .cd-on .contrib-legend-cell { background-color: var(--cd-fill) !important; }
+
+  /* ---------- SVG: no pseudo-elements or box-shadow, so the tile itself dances and its stroke is the glow ---------- */
+  .cd-on svg.contrib-calendar { overflow: visible !important; }
+  .cd-on :is(.contrib-calendar, .calendar-legend) rect.user-contrib-cell { fill: var(--cd-fill) !important; }
+  .cd-on .contrib-calendar rect.user-contrib-cell {
+    transform-box: fill-box;
+    transition: --cd-j 0.4s ease, --cd-amp 0.4s ease;
+  }
+  .cd-on .contrib-calendar rect.user-contrib-cell:not(.contrib-legend, :hover, :focus, .is-active) {
+    paint-order: stroke;
+    stroke: var(--cd-hot);
+    stroke-width: calc(3px * var(--cd-g, 0));
+    stroke-opacity: calc(0.6 * var(--cd-g, 0));
+  }
+
+  /* ---------- disco: the backdrop covers the calendar and its legend, not the activity feed below them ---------- */
+  .contrib-calendar-root.cd-on::before,
+  .calendar.cd-on::before {
+    content: "";
+    position: absolute;
+    left: var(--cd-x, 0);
+    top: var(--cd-y, 0);
+    width: var(--cd-w, 100%);
+    height: var(--cd-h, 100%);
+    z-index: -1;
+    border-radius: 6px;
+    pointer-events: none;
+    transition: background-color 0.6s ease, box-shadow 0.6s ease;
+  }
+  .contrib-calendar-root.cd-club::before,
+  .calendar.cd-club::before { background-color: #0b0912; box-shadow: 0 0 0 8px #0b0912; }
+  .contrib-calendar-root.cd-club,
+  .calendar.cd-club { background-color: transparent; box-shadow: none; color: inherit; color-scheme: inherit; }
+  .cd-club :is(.contrib-calendar-wrapper, .js-contrib-calendar) { color-scheme: dark; } /* dark scrollbar */
+  .cd-club .contrib-calendar > .gl-sticky { --cd-label-bg: #0b0912; background-color: var(--cd-label-bg) !important; }
+  .cd-club :is(.contrib-calendar, .contrib-legend-wrapper, .contrib-legend-wrapper *, .calendar-hint) { color: #a49db2 !important; }
+  .cd-club .user-contrib-text { fill: #a49db2 !important; }
+  .cd-on :is(.contrib-legend-cell, rect.contrib-legend) { transition: opacity 0.6s ease; }
+  .cd-on.cd-disco :is(.contrib-legend-cell, rect.contrib-legend) { opacity: 0.5; }
+}

@@ -1,4 +1,4 @@
-import { type Calendar, type Tile, levelVar } from './calendar';
+import type { Calendar, Tile, TileElement } from './calendar';
 import { BeatClock } from './clock';
 import { type Lab, clamp, ease, lerp, mixCss, mod, polar, rgbToOklab, safeRgb } from './color';
 import type { CalendarInfo } from './messages';
@@ -46,8 +46,8 @@ interface TileState extends Tile {
   move: Move | null;
   phase: number;
   dur: number;
-  /** move class currently on the element */
-  cls: string | null;
+  /** the element carries its data-cd-move attribute */
+  marked: boolean;
   leave: number;
   swapping: boolean;
   next: { m: Move; phase: number } | null;
@@ -113,7 +113,7 @@ export class CalendarController {
     const rank: number[] = [];
     order.forEach((idx, r) => (rank[idx] = r));
     this.tiles = cal.tiles.map((t, i) => ({
-      ...t, rank: rank[i] ?? Infinity, move: null, phase: 0, dur: 0, cls: null, leave: 0, swapping: false, next: null, amp: '', col: '', g: '', L: null,
+      ...t, rank: rank[i] ?? Infinity, move: null, phase: 0, dur: 0, marked: false, leave: 0, swapping: false, next: null, amp: '', col: '', g: '', L: null,
     }));
 
     this.dark = this.detectDark();
@@ -128,9 +128,9 @@ export class CalendarController {
       if (this.visible) this.kick();
     });
     this.io.observe(cal.root);
-    this.ro = new ResizeObserver(() => { this.sizeCanvas(); this.updateScroller(); });
+    this.ro = new ResizeObserver(() => { this.updateScroller(); this.placeStage(); this.sizeCanvas(); });
     this.themeObs = new MutationObserver(() => this.onTheme());
-    this.themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-color-mode', 'data-light-theme', 'data-dark-theme'] });
+    this.themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-color-mode', 'data-light-theme', 'data-dark-theme', 'class'] });
     this.schemeMq.addEventListener('change', this.onTheme);
 
     this.update(settings);
@@ -141,7 +141,7 @@ export class CalendarController {
 
   info(): CalendarInfo {
     const c = this.cal;
-    return { found: true, r0: c.r0, maxDay: c.maxDay, activeDays: c.activeDays, total: c.total, countsParsed: c.countsParsed };
+    return { found: true, site: c.site, r0: c.r0, maxDay: c.maxDay, activeDays: c.activeDays, total: c.total, countsParsed: c.countsParsed };
   }
 
   update(settings: Settings) {
@@ -193,7 +193,8 @@ export class CalendarController {
 
   private detectDark() {
     const probe = document.createElement('span');
-    probe.style.cssText = 'position:absolute;width:0;height:0;background-color:var(--contribution-default-bgColor-0)';
+    probe.style.cssText = 'position:absolute;width:0;height:0';
+    probe.style.backgroundColor = this.cal.levelColor(0);
     document.body.appendChild(probe);
     const m = /rgba?\(([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)/.exec(getComputedStyle(probe).backgroundColor);
     probe.remove();
@@ -210,7 +211,7 @@ export class CalendarController {
     const read: Lab[] = [];
     for (let level = 0; level <= 4; level++) {
       probe.style.backgroundColor = '';
-      probe.style.backgroundColor = levelVar(this.cal.holiday, level);
+      probe.style.backgroundColor = this.cal.levelColor(level);
       const m = /rgba?\(([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)/.exec(getComputedStyle(probe).backgroundColor);
       if (!m) break;
       read.push(rgbToOklab(Number(m[1]), Number(m[2]), Number(m[3])));
@@ -233,6 +234,7 @@ export class CalendarController {
   }
 
   private onTheme = () => {
+    this.cal.refreshColors?.();
     this.dark = this.detectDark();
     this.readPalette();                              // also catches palette-only switches (colorblind themes)
     this.hot = '';
@@ -247,13 +249,14 @@ export class CalendarController {
     const { root, scroller, tiles, legend } = this.cal;
     root.querySelectorAll('.cd-beams, .cd-ball').forEach(n => n.remove());
     scroller?.classList.remove('cd-scroll-visible', 'cd-scroll-pad');
-    const strip = (el: HTMLElement) => {
+    const strip = (el: TileElement) => {
+      delete el.dataset.cdMove;
       for (const p of Array.from(el.style)) if (p.startsWith('--cd-')) el.style.removeProperty(p);
       for (const c of Array.from(el.classList)) if (c.startsWith('cd-')) el.classList.remove(c);
     };
     strip(root);
     tiles.forEach(t => strip(t.el));
-    legend.forEach(strip);
+    legend.forEach(l => strip(l.el));
     if (root.getAttribute('style') === '') root.removeAttribute('style');
   }
 
@@ -265,6 +268,7 @@ export class CalendarController {
     root.style.setProperty('--cd-bar', `${this.clock.beatMs() * 4}ms`);
     root.classList.add('cd-on');
     this.updateScroller();
+    this.placeStage();
     this.legendCol = [];
     this.hot = '';
     this.render(BeatClock.now(), 0);
@@ -281,7 +285,7 @@ export class CalendarController {
       for (const p of ['--cd-fill', '--cd-g', '--cd-j', '--cd-amp', '--cd-dur']) t.el.style.removeProperty(p);
       t.col = ''; t.g = ''; t.amp = ''; t.L = null;
     }
-    this.cal.legend.forEach(el => el.style.removeProperty('--cd-fill'));
+    this.cal.legend.forEach(l => l.el.style.removeProperty('--cd-fill'));
     this.removeCanvas();
     this.removeBall();
     const root = this.cal.root;
@@ -289,7 +293,7 @@ export class CalendarController {
     const sc = this.cal.scroller;
     sc?.classList.remove('cd-scroll-visible', 'cd-scroll-pad');
     if (sc && !this.scrollerHadClass && sc.getAttribute('class') === '') sc.removeAttribute('class');
-    for (const p of ['--cd-dk', '--cd-bar', '--cd-hot']) root.style.removeProperty(p);
+    for (const p of ['--cd-dk', '--cd-bar', '--cd-hot', '--cd-x', '--cd-y', '--cd-w', '--cd-h']) root.style.removeProperty(p);
     if (!this.rootHadStyle && root.getAttribute('style') === '') root.removeAttribute('style');
   }
 
@@ -306,9 +310,21 @@ export class CalendarController {
   private updateScroller() {
     const sc = this.cal.scroller;
     if (!sc || !this.mounted) return;
-    const needsScroll = this.cal.table.offsetWidth > sc.clientWidth + 1;
+    const needsScroll = this.cal.contentWidth() > sc.clientWidth + 1;
     sc.classList.toggle('cd-scroll-visible', !needsScroll);
     sc.classList.toggle('cd-scroll-pad', needsScroll);
+  }
+
+  /** Where the root holds more than the calendar (GitLab's activity feed), the lights keep to the calendar's box. */
+  private placeStage() {
+    const { root, stage } = this.cal;
+    if (!stage?.length || !this.mounted) return;
+    const o = root.getBoundingClientRect(), boxes = stage.map(el => el.getBoundingClientRect());
+    const x = Math.min(...boxes.map(b => b.left)), y = Math.min(...boxes.map(b => b.top));
+    root.style.setProperty('--cd-x', `${x - o.left}px`);
+    root.style.setProperty('--cd-y', `${y - o.top}px`);
+    root.style.setProperty('--cd-w', `${Math.max(...boxes.map(b => b.right)) - x}px`);
+    root.style.setProperty('--cd-h', `${Math.max(...boxes.map(b => b.bottom)) - y}px`);
   }
 
   // ---------- render loop ----------
@@ -345,7 +361,7 @@ export class CalendarController {
     if (!this.mounted) return false;
     let slewing = false;
     const k = this.k, kh = ease(k.hl), kd = ease(k.disco), kg = ease(k.glow);
-    const R = this.R(), hol = this.cal.holiday;
+    const R = this.R(), cal = this.cal;
     const b = this.clock.beat(now), slew = SLEW * dt;
 
     const [ha, hb] = this.paletteHue;          // glow in the palette's own color: lighter on dark, richer on light
@@ -354,8 +370,8 @@ export class CalendarController {
 
     for (const t of this.tiles) {
       let col: string;
-      if (!t.count) col = levelVar(hol, 0);
-      else col = mixCss(this.smooth(t.count / R), levelVar(hol, t.level), kh);
+      if (!t.count) col = cal.levelColor(0);
+      else col = mixCss(this.smooth(t.count / R), cal.levelColor(t.level), kh);
       if (kd > 0.001) {
         const sh = this.shade(t, b, this.intensity(t));
         // Only a tile with no lightness yet starts at its target; otherwise even a first frame (dt = 0) is slew-limited.
@@ -368,9 +384,8 @@ export class CalendarController {
       const g = t.count > R ? (ease(clamp(Math.log2(t.count / R) / 3, 0, 1)) * kh * kg).toFixed(2) : '0';
       if (g !== t.g) t.el.style.setProperty('--cd-g', (t.g = g));
     }
-    this.cal.legend.forEach((el, i) => {
-      const level = Number(el.dataset.level) || 0;
-      const col = level ? mixCss(this.smooth((level - 0.5) / 4), levelVar(hol, level), kh) : levelVar(hol, 0);
+    cal.legend.forEach(({ el, level }, i) => {
+      const col = level ? mixCss(this.smooth((level - 0.5) / 4), cal.levelColor(level), kh) : cal.levelColor(0);
       if (col !== this.legendCol[i]) el.style.setProperty('--cd-fill', (this.legendCol[i] = col));
     });
     if (this.ctx) this.drawBeams(b);
@@ -381,7 +396,7 @@ export class CalendarController {
   private smooth(t: number) {
     const x = clamp(4 * t + 0.5, 0.4, 4);           // band centres equal GitHub's levels; dim days keep a floor
     const i = Math.min(3, Math.floor(x));
-    return mixCss(levelVar(this.cal.holiday, i + 1), levelVar(this.cal.holiday, i), x - i);
+    return mixCss(this.cal.levelColor(i + 1), this.cal.levelColor(i), x - i);
   }
 
   // ---------- dance ----------
@@ -460,8 +475,8 @@ export class CalendarController {
     if (!t.move || t.leave) return;
     t.el.style.setProperty('--cd-j', '0');
     t.leave = window.setTimeout(() => {
-      if (t.cls) t.el.classList.remove('cd-dance', t.cls);
-      t.cls = null; t.move = null; t.leave = 0; t.swapping = false; t.next = null;
+      this.unmark(t);
+      t.move = null; t.leave = 0; t.swapping = false; t.next = null;
       this.maybeUnmount();
     }, MOVE_FADE_MS);
   }
@@ -486,10 +501,10 @@ export class CalendarController {
   /** (Re)starts moves pinned to the shared clock: startTime = beat zero + the tile's phase. */
   private restartPinned(list: TileState[], fadeIn: TileState[]) {
     if (!list.length) return;
-    for (const t of list) if (t.cls) t.el.classList.remove(t.cls);
-    void this.cal.table.offsetWidth;                 // flush removals so re-added moves start fresh
+    for (const t of list) this.unmark(t);
+    void this.cal.table.getBoundingClientRect();     // flush removals so re-added moves start fresh
     const bm = this.clock.beatMs();
-    for (const t of list) { t.cls = `cd-m-${t.move}`; t.el.classList.add('cd-dance', t.cls); }
+    for (const t of list) { t.el.dataset.cdMove = t.move!; t.marked = true; }
     for (const t of list) {
       const a = t.el.getAnimations({ subtree: true }).find(x => (x as CSSAnimation).animationName === `cd-${t.move}`);
       if (a) a.startTime = this.clock.t0 + t.phase * bm;
@@ -500,6 +515,12 @@ export class CalendarController {
     });
   }
 
+  /** The move is a data attribute, not a class: GitLab rewrites a tile's class when it is clicked. */
+  private unmark(t: TileState) {
+    if (t.marked) delete t.el.dataset.cdMove;
+    t.marked = false;
+  }
+
   private refreshDanceSoon() {
     if (this.danceRefreshTimer || !this.s.dance.on) return;
     this.danceRefreshTimer = window.setTimeout(() => { this.danceRefreshTimer = 0; if (this.mounted) this.applyDance(); }, 120);
@@ -508,8 +529,8 @@ export class CalendarController {
   private clearDancers() {
     for (const t of this.tiles) {
       if (t.leave) { clearTimeout(t.leave); t.leave = 0; }
-      if (t.cls) t.el.classList.remove('cd-dance', t.cls);
-      t.cls = null; t.move = null; t.swapping = false; t.next = null;
+      this.unmark(t);
+      t.move = null; t.swapping = false; t.next = null;
     }
   }
 
@@ -569,7 +590,7 @@ export class CalendarController {
 
   private sizeCanvas() {
     if (!this.canvas || !this.ctx) return;
-    const r = this.cal.root.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+    const r = this.canvas.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
     this.canvas.width = Math.round(r.width * dpr);
     this.canvas.height = Math.round(r.height * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

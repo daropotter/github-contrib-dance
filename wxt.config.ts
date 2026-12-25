@@ -27,8 +27,11 @@ export default defineConfig({
   },
   manifest: ({ browser }) => ({
     name: 'Contrib Dance for GitHub',
-    description: 'Highlight, dance and disco lights for the GitHub contribution calendar.',
-    permissions: ['storage'],
+    description: 'Highlight, dance and disco lights for the GitHub and GitLab contribution calendars.',
+    // GitLab can live on any host, so access is asked for one site at a time from the popup. activeTab lets the popup
+    // recognize a GitLab tab; scripting runs the content script on the sites the user allowed.
+    permissions: ['storage', 'activeTab', 'scripting'],
+    optional_host_permissions: ['https://*/*', 'http://*/*'],
     action: { default_title: 'Contrib Dance for GitHub' },
     ...(browser === 'firefox' && {
       browser_specific_settings: {
